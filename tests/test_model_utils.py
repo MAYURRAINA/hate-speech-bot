@@ -6,6 +6,7 @@ from model_utils import (
     normalize_text,
     read_split,
     prepare_training_data,
+    enforce_split_disjointness,
     choose_precision_threshold,
     predict_text,
 )
@@ -120,3 +121,54 @@ def test_predict_text_rejects_blank_input():
     }
     with pytest.raises(ValueError):
         predict_text(bundle, "   ")
+
+
+def test_train_rows_overlapping_heldout_are_removed():
+    train = frame([
+        ("training-only", 0, "english"),
+        ("also-in-validation", 1, "english"),
+        ("also-in-test", 0, "hindi"),
+    ])
+    validation = frame([("also-in-validation", 1, "english")])
+    test = frame([("also-in-test", 0, "hindi")])
+    clean, removed = enforce_split_disjointness(train, validation, test)
+    assert set(clean["text"]) == {"training-only"}
+    assert removed == 2
+
+
+def test_validation_and_test_overlap_fails_closed():
+    train = frame([("training-only", 0, "english")])
+    validation = frame([("duplicate-heldout", 0, "english")])
+    test = frame([("duplicate-heldout", 1, "english")])
+    with pytest.raises(ValueError, match="share 1 exact texts"):
+        enforce_split_disjointness(train, validation, test)
+
+
+def test_supplemental_csv_is_valid_and_contains_the_reported_false_positive():
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "supplemental_training.csv"
+    supplement = pd.read_csv(path)
+    assert {"text", "label", "lang"}.issubset(supplement.columns)
+    assert len(supplement) >= 60
+    assert set(supplement["label"].unique()).issubset({0})
+    assert {"english", "hindi", "hinglish"}.issubset(set(supplement["lang"].unique()))
+    examples = set(supplement["text"].astype(str).str.lower())
+    assert any("treated equally regardless of their relegion" in x for x in examples)
+
+
+def test_conflicting_duplicates_inside_supplement_are_excluded():
+    train = frame([("base neutral", 0, "english"), ("base hate", 1, "english")])
+    validation = frame([("validation", 0, "english")])
+    test = frame([("test", 1, "english")])
+    supplemental = frame([
+        ("conflicting new phrase", 0, "english"),
+        ("conflicting new phrase", 1, "english"),
+        ("safe new phrase", 0, "english"),
+    ])
+    merged, weights, n_supp, conflicts = prepare_training_data(
+        train, validation, test, supplemental
+    )
+    assert "conflicting new phrase" not in set(merged["text"])
+    assert "safe new phrase" in set(merged["text"])
+    assert conflicts == 2
