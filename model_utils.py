@@ -127,6 +127,31 @@ def choose_precision_threshold(
     return chosen[0], chosen[1], chosen[2], target_met
 
 
+def enforce_split_disjointness(
+    train: pd.DataFrame,
+    validation: pd.DataFrame,
+    test: pd.DataFrame,
+) -> tuple[pd.DataFrame, int]:
+    """Prevent exact-text leakage into evaluation splits.
+
+    Validation and test must be disjoint. Any training rows that exactly occur
+    in either held-out split are removed before vectorization and fitting.
+    """
+    validation_texts = set(validation["text"])
+    test_texts = set(test["text"])
+    heldout_overlap = validation_texts.intersection(test_texts)
+    if heldout_overlap:
+        raise ValueError(
+            f"Validation and test splits share {len(heldout_overlap)} exact texts."
+        )
+    overlap_mask = train["text"].isin(validation_texts.union(test_texts))
+    overlap_count = int(overlap_mask.sum())
+    clean_train = train.loc[~overlap_mask].drop_duplicates(
+        subset=["text"], keep="first"
+    ).reset_index(drop=True)
+    return clean_train, overlap_count
+
+
 def prepare_training_data(
     train: pd.DataFrame,
     validation: pd.DataFrame,
@@ -145,17 +170,25 @@ def prepare_training_data(
     heldout = set(validation["text"]).union(set(test["text"]))
     supplemental = supplemental[~supplemental["text"].isin(heldout)].copy()
 
+    # Drop all rows for any supplemental text that has conflicting labels
+    # within the supplement itself.
+    duplicate_conflict_texts = set(
+        supplemental.groupby("text")["label"].nunique().loc[lambda x: x > 1].index
+    )
+    duplicate_conflict_mask = supplemental["text"].isin(duplicate_conflict_texts)
+
     existing_labels = dict(zip(base["text"], base["label"]))
-    conflict_mask = supplemental.apply(
+    base_conflict_mask = supplemental.apply(
         lambda row: (
             row["text"] in existing_labels
             and int(existing_labels[row["text"]]) != int(row["label"])
         ),
         axis=1,
     )
+    conflict_mask = duplicate_conflict_mask | base_conflict_mask
     conflicts = int(conflict_mask.sum())
     supplemental = supplemental[~conflict_mask].drop_duplicates(
-        subset=["text"], keep="last"
+        subset=["text"], keep="first"
     )
 
     supplemental_texts = set(supplemental["text"])
@@ -288,6 +321,7 @@ def train_detector(progress_callback=None) -> dict[str, Any]:
         "train_rows": int(len(train)),
         "supplemental_rows": int(supplemental_rows),
         "supplemental_conflicts_excluded": int(supplemental_conflicts),
+        "dataset_train_overlap_rows_excluded": int(dataset_overlap_rows_excluded),
         "validation_rows": int(len(validation)),
         "test_rows": int(len(test)),
         "language_counts": language_counts,
