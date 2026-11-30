@@ -25,7 +25,7 @@ from sklearn.metrics import (
 )
 
 DATASET_ID = "pankajbiswas6/prism-hinglish-hate-speech"
-TARGET_VALIDATION_PRECISION = 0.90
+TARGET_VALIDATION_PRECISION = 0.80
 SUPPLEMENT_WEIGHT = 4
 
 
