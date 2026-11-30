@@ -45,4 +45,4 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
       - name: Train on full PRISM dataset and test known examples
-        run: python tests/full_training_smoke.py
+        run: PYTHONPATH=. python tests/full_training_smoke.py
