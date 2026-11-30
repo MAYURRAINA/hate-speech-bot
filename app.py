@@ -3,14 +3,12 @@ import pandas as pd
 from datetime import datetime
 from transformers import pipeline
 
-# 1. ACCESSING THE TOOL (Page Configuration)
 st.set_page_config(
     page_title="CBSE AI Capstone: Hate Speech Detection System",
     page_icon="🛡️",
     layout="wide"
 )
 
-# Load multilingual model (English, Hindi, Hinglish)
 @st.cache_resource
 def load_model():
     return pipeline(
@@ -21,13 +19,11 @@ def load_model():
 with st.spinner("Initializing Multilingual MuRIL AI Engine..."):
     classifier = load_model()
 
-# Initialize Session State for Logs, Alerts, and Feedback
 if "moderation_log" not in st.session_state:
     st.session_state.moderation_log = []
 if "feedback_log" not in st.session_state:
     st.session_state.feedback_log = []
 
-# 2 & 8. CUSTOMIZING PREFERENCES & SETTINGS ADJUSTMENT (Sidebar)
 with st.sidebar:
     st.header("⚙️ Settings & Preferences")
     
@@ -52,7 +48,6 @@ with st.sidebar:
     st.divider()
     st.caption("📘 Aligned with **CBSE Class 12 AI (Code 843)** Project Cookbook — Project 4: Hate Speech Detection Model")
 
-# Header & Top Metrics
 st.title("🛡️ Multilingual Hate Speech Detection & Moderation System")
 st.markdown("Real-time AI content moderation for **English**, **Hindi (हिन्दी)**, and **Hinglish**.")
 
@@ -67,7 +62,6 @@ col3.metric("⚖️ Pending Decisions", pending_review)
 
 st.divider()
 
-# Navigation Tabs matching CBSE Cookbook Features
 tab1, tab2, tab3, tab4 = st.tabs([
     "📡 1. Real-Time Monitoring & Alerts",
     "⚖️ 2. Review & Decision-Making",
@@ -75,14 +69,10 @@ tab1, tab2, tab3, tab4 = st.tabs([
     "📚 4. Educational Resources"
 ])
 
-# ==========================================
-# TAB 1: REAL-TIME MONITORING, ALERTS & USER FEEDBACK
-# ==========================================
 with tab1:
     st.subheader("Live Comment & Message Stream")
     st.write(f"**Active Filter:** `{preferred_lang}` | **Alert Threshold:** `{threshold}%`")
 
-    # Single Message Real-Time Input
     with st.form("monitor_form", clear_on_submit=True):
         user_input = st.text_area(
             "Enter live message / social media comment to scan:",
@@ -110,7 +100,6 @@ with tab1:
         }
         st.session_state.moderation_log.insert(0, entry)
 
-        # 4. RECEIVING ALERTS
         if is_hate:
             if show_banners:
                 st.toast(f"🚨 ALERT: Hate Speech Detected ({confidence}% confidence)!", icon="🚨")
@@ -120,7 +109,6 @@ with tab1:
         else:
             st.success(f"✅ **Safe / Respectful Speech** (Confidence: `{confidence}%`)")
 
-    # 7. USER FEEDBACK MECHANISM
     if st.session_state.moderation_log:
         latest = next(iter(st.session_state.moderation_log))
         st.markdown("#### 💬 User Feedback on Latest Prediction")
@@ -132,7 +120,6 @@ with tab1:
             st.session_state.feedback_log.append({"ID": latest.get("ID"), "Feedback": "Incorrect", "Text": latest.get("Content")})
             st.toast("Flagged for human re-training review!")
 
-    # Batch Monitoring Option (For testing multiple comments at once)
     with st.expander("📂 Batch Real-Time Scan (Test Multiple Comments at Once)"):
         batch_text = st.text_area(
             "Paste multiple comments (one per line):",
@@ -153,9 +140,6 @@ with tab1:
                 })
             st.rerun()
 
-# ==========================================
-# TAB 2: REVIEWING DETECTED CONTENT & DECISION-MAKING
-# ==========================================
 with tab2:
     st.subheader("⚖️ Moderation Queue: Review & Decision-Making")
     
@@ -189,9 +173,6 @@ with tab2:
         df = pd.DataFrame(st.session_state.moderation_log)
         st.dataframe(df, use_container_width=True)
 
-# ==========================================
-# TAB 3: ADVOCACY AND REPORTING
-# ==========================================
 with tab3:
     st.subheader("📢 Advocacy & Official Incident Reporting")
     st.write("Generate downloadable moderation evidence reports or report severe online harassment to official authorities.")
@@ -219,7 +200,24 @@ with tab3:
 
     with col_rep2:
         st.markdown("### 🚨 Official Reporting Channels (India)")
-        st.info(
-            "**1. National Cyber Crime Reporting Portal:**\n"
-            "Report severe cyberbullying, hate speech, or online threats at [cybercrime.gov.in](https://cybercrime.gov.in) or dial **1930**.\n\n"
-            "**2. Platform Reporting:**\n"
+        st.info("""
+**1. National Cyber Crime Reporting Portal:**
+Report severe cyberbullying, hate speech, or online threats at https://cybercrime.gov.in or dial **1930**.
+
+**2. Platform Reporting:**
+Use the downloaded CSV log as timestamped evidence when reporting abusive accounts on social media platforms.
+""")
+
+with tab4:
+    st.subheader("📚 Educational Resources & AI Model Documentation")
+    
+    st.markdown("""
+### 1. What is Hate Speech?
+Hate speech refers to any communication (spoken, written, or digital) that attacks, discriminates against, or incites violence toward a person or group based on attributes such as **religion, ethnicity, nationality, race, gender, or disability**.
+
+### 2. UN Sustainable Development Goals (SDGs) Alignment
+As outlined in the **CBSE Class 12 AI Cookbook**, this project supports:
+* **SDG 10 (Reduced Inequalities):** Protecting marginalized communities from targeted online abuse.
+* **SDG 16 (Peace, Justice, and Strong Institutions):** Promoting safe, inclusive, and accountable digital spaces.
+
+### 3. How Our AI Model Works (Technical Overview)
