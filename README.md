@@ -1,43 +1,47 @@
 # Hindi + Hinglish Hate Speech Detector
 
-A Streamlit web application for a Class XII AI/NLP project. It analyses text in English, Hindi (Devanagari), and Hinglish (Roman-script Hindi-English).
+A Streamlit web app for a Class XII AI/NLP project. It supports English, Hindi (Devanagari), and Hinglish (Roman-script Hindi-English).
 
-## Dataset and method
+## Dataset
 
-The app uses the PRISM Hinglish Hate-Speech Dataset:
+PRISM Hinglish Hate-Speech Dataset:
 https://huggingface.co/datasets/pankajbiswas6/prism-hinglish-hate-speech
 
-The dataset card reports cleaned examples and separate train, validation, and test splits across English, Hindi, and Hinglish. Labels are binary: 0 = non-hate, 1 = hate. The dataset page displays an MIT licence; retain its attribution.
+The dataset card describes 29,506 cleaned examples across English, Hindi and Hinglish, with train, validation and test splits. Labels are binary: 0 = non-hate, 1 = hate. The dataset page displays an MIT licence.
 
-The model combines word-level TF-IDF (unigrams and bigrams) with character-level TF-IDF (2–5 character n-grams), then trains Logistic Regression. It trains on train + validation and evaluates once on the held-out test split.
+## Model
 
-## Run on your computer
+- Word TF-IDF unigrams and bigrams
+- Character TF-IDF n-grams (to learn some spelling/transliteration patterns)
+- Logistic Regression without class balancing
+- Precision-first decision threshold selected on the validation split
+- Test metrics computed on the separate held-out test split
 
-```bash
+The model now trains on train only, tunes the decision threshold on validation to target at least 90% precision, and evaluates once on test. If the validation data cannot reach the target, a precision-weighted F0.5 fallback is used. The dashboard reports validation and test metrics.
+
+## Run locally
+
+\`\`\`bash
 python -m pip install -r requirements.txt
 streamlit run app.py
-```
+\`\`\`
 
-First startup downloads the dataset from Hugging Face and trains the model. This can take a few minutes. Streamlit caches the model for the running app process.
+First launch downloads the public dataset and trains the model. It may take a few minutes. Streamlit caches the model for the running app process.
 
-Optional local export:
+## Deploy on Streamlit Community Cloud
 
-```bash
-python train_model.py
-```
+1. Visit https://share.streamlit.io and sign in with GitHub.
+2. Create an app.
+3. Select repository MAYURRAINA/hate-speech-bot, branch main, main file app.py.
+4. Deploy and wait for the initial build/training.
+5. Share the generated streamlit.app URL.
 
-## Publish this website
+Official guide: https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy
 
-1. Open https://share.streamlit.io and sign in with GitHub.
-2. Select **Create app**.
-3. Choose repository **MAYURRAINA/hate-speech-bot**, branch **main**, and main file **app.py**.
-4. Click **Deploy**. The first startup downloads the dataset and trains the model; allow the initial build to finish.
-5. Copy the public `*.streamlit.app` URL and share it with your teacher.
+## Important limitations
 
-Official deployment guide: https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy
-
-## Limitations
-
-- Binary labels only: hate / non-hate. General profanity is not a separate class, and non-hate does not necessarily mean polite.
-- The model can miss sarcasm, coded hate, regional slang, implicit attacks, or context. It can misclassify quotations, counterspeech, or reclaimed language.
-- The displayed score is a model estimate, not certainty. A human should review important cases; do not use this school project for punitive decisions.
+- This is binary hate / non-hate classification. General swearing or personal insults are not a separate class.
+- A precision-first threshold reduces false positives but can increase false negatives (missed hate speech).
+- Dataset labels can be ambiguous or imperfect; performance varies by language, dialect, context and platform.
+- Sarcasm, quotations, counterspeech, reclaimed language, coded language and local slang can cause mistakes.
+- A score is not certainty. The model is a classroom prototype and must not be used for automatic punishment or account bans.
