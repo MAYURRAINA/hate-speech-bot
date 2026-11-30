@@ -33,7 +33,7 @@ y_val = validation["label"].to_numpy()
 y_test = test["label"].to_numpy()
 
 threshold_options = {
-    "precision_90": bundle["threshold"],
+    "deployed_precision_target_80": bundle["threshold"],
 }
 for target in (0.80, 0.75, 0.70):
     threshold, precision, recall, met = choose_precision_threshold(
