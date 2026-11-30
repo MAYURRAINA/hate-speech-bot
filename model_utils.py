@@ -1,5 +1,6 @@
 """Multilingual hate-speech model training and inference.
-Dataset: PRISM Hinglish Hate-Speech Dataset (binary labels: 0 non-hate, 1 hate).
+Dataset: PRISM Hinglish Hate-Speech Dataset
+Labels: 0 = non-hate, 1 = hate
 """
 from __future__ import annotations
 import re
@@ -20,7 +21,7 @@ def normalize_text(value: Any) -> str:
         return ""
     value = unicodedata.normalize("NFKC", str(value)).lower()
     value = value.replace("’", "'").replace("‘", "'")
-    return re.sub(r"\\s+", " ", value).strip()
+    return re.sub(r"\s+", " ", value).strip()
 
 def read_split(path: str) -> pd.DataFrame:
     df = pd.read_csv(path)
@@ -41,7 +42,7 @@ def build_features() -> FeatureUnion:
     return FeatureUnion([
         ("word", TfidfVectorizer(
             lowercase=False, analyzer="word", ngram_range=(1, 2),
-            token_pattern=r"(?u)\\b\\w+\\b", min_df=2,
+            token_pattern=r"(?u)\b\w+\b", min_df=2,
             max_features=50000, sublinear_tf=True
         )),
         ("char", TfidfVectorizer(
