@@ -24,4 +24,4 @@ jobs:
       - name: Compile Python files
         run: python -m compileall -q app.py model_utils.py train_model.py tests
       - name: Run unit tests
-        run: pytest -q
+        run: python -m pytest -q
