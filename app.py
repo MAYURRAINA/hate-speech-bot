@@ -4,7 +4,7 @@ import re
 import pandas as pd
 import streamlit as st
 
-MODEL_VERSION = "counter-speech-v3-2026-11-30"
+MODEL_VERSION = "counter-speech-v4-2026-11-30"
 
 from model_utils import DATASET_ID, predict_text, train_detector
 
