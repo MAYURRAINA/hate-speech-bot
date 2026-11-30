@@ -142,23 +142,30 @@ def train_detector(progress_callback=None) -> dict[str, Any]:
         repo_id=DATASET_ID, filename="data/test.csv", repo_type="dataset"
     )
 
-    train = read_split(train_file)
+    train = read_split(train_file).drop_duplicates(subset=["text"]).reset_index(drop=True)
     validation = read_split(val_file)
     test = read_split(test_file)
 
-    # Add a small hand-labelled set of equality / counter-speech examples to TRAIN only.
-    # Validation and test sets remain untouched to keep evaluation honest.
+    # Add hand-labelled equality / counter-speech examples to TRAIN only.
+    # Remove any exact overlaps with validation/test to avoid data leakage.
     supplement_path = Path(__file__).with_name("supplemental_training.csv")
     supplemental = read_split(str(supplement_path)) if supplement_path.exists() else pd.DataFrame(
         columns=["text", "label", "lang"]
     )
+    heldout_texts = set(validation["text"]).union(set(test["text"]))
+    supplemental = supplemental[~supplemental["text"].isin(heldout_texts)].copy()
     supplemental_rows = len(supplemental)
-    if supplemental_rows:
-        train = pd.concat(
-            [train, pd.concat([supplemental] * SUPPLEMENT_WEIGHT, ignore_index=True)],
-            ignore_index=True,
-        )
+
+    # Give these reviewed non-hate examples extra sample weight rather than
+    # duplicating rows and then accidentally dropping duplicates.
+    train = pd.concat([train, supplemental], ignore_index=True)
     train = train.drop_duplicates(subset=["text"], keep="last").reset_index(drop=True)
+    supplemental_texts = set(supplemental["text"])
+    sample_weights = np.where(
+        train["text"].isin(supplemental_texts).to_numpy(),
+        float(SUPPLEMENT_WEIGHT),
+        1.0,
+    )
 
     if (
         train.empty
@@ -188,7 +195,7 @@ def train_detector(progress_callback=None) -> dict[str, Any]:
         solver="liblinear",
         random_state=42,
     )
-    model.fit(x_train, train["label"].to_numpy())
+    model.fit(x_train, train["label"].to_numpy(), sample_weight=sample_weights)
 
     y_val = validation["label"].to_numpy()
     val_scores = model.predict_proba(x_val)[:, 1]
