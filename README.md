@@ -49,10 +49,18 @@ Official guide: https://docs.streamlit.io/deploy/streamlit-community-cloud/deplo
 
 ## Targeted equality / counter-speech supplement
 
-The repository includes `supplemental_training.csv`: manually labelled English,
+The repository includes `supplemental_training.csv`: curated, labelled English,
 Hindi, and Hinglish examples expressing equality, mutual respect, and opposition
 to discrimination. These examples are weighted into the **training split only**;
 validation and test data remain untouched. This is a targeted correction for
 false positives involving supportive mentions of identity terms, not a guarantee
 that all false positives are solved. Reboot the Streamlit app after this commit
 so its cached model is retrained.
+
+
+## Automated quality checks
+
+A GitHub Actions workflow runs Python bytecode compilation and unit tests on pushes
+to `main` and pull requests. Tests cover Hindi text normalization, the PRISM CSV
+schema, supplemental-label conflict protection, train/validation/test leakage
+prevention, precision-threshold selection, and prediction logic.
