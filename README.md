@@ -79,3 +79,13 @@ The deployed initial threshold target is 80% precision on the validation split. 
 threshold reduced false alerts but missed too much hate speech in the earlier full-dataset
 check. Review the updated held-out test metrics after retraining before treating it as
 useful beyond a school demonstration.
+
+
+## Latest model quality audit (v4)
+
+The full-dataset CI run completed successfully:
+https://github.com/MAYURRAINA/hate-speech-bot/actions/runs/46452634840
+
+Held-out PRISM test metrics for v4: **68.75% accuracy, 66.37% macro F1, 78.21% hate precision, and 45.38% hate recall**. The 80% validation-precision target produced 80.17% validation precision and 47.52% validation recall. These are classroom benchmark results, not production-grade performance.
+
+Eight curated known-case checks passed, but those specific prompts are part of the supplemental training set and are not an independent generalization benchmark. See [QUALITY_AUDIT_V4.md](QUALITY_AUDIT_V4.md) for the full check report and limitations.
