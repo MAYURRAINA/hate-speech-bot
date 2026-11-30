@@ -57,8 +57,8 @@ st.title("🛡️ Multilingual Hate Speech Detection & Moderation System")
 st.markdown("Real-time AI content moderation for **English**, **Hindi (हिन्दी)**, and **Hinglish**.")
 
 total_scanned = len(st.session_state.moderation_log)
-total_flagged = sum(1 for item in st.session_state.moderation_log if item["Status"] == "Flagged")
-pending_review = sum(1 for item in st.session_state.moderation_log if item["Decision"] == "Pending Review")
+total_flagged = sum(1 for item in st.session_state.moderation_log if item.get("Status") == "Flagged")
+pending_review = sum(1 for item in st.session_state.moderation_log if item.get("Decision") == "Pending Review")
 
 col1, col2, col3 = st.columns(3)
 col1.metric("🔍 Total Messages Scanned", total_scanned)
@@ -91,9 +91,9 @@ with tab1:
         submitted = st.form_submit_button("Scan Message in Real-Time 🚀")
 
     if submitted and user_input.strip():
-        raw_res = classifier(user_input)
-        label = raw_res["label"]
-        confidence = round(raw_res["score"] * 100, 2)
+        raw_res = next(iter(classifier(user_input)))
+        label = raw_res.get("label")
+        confidence = round(raw_res.get("score") * 100, 2)
         
         is_hate = (label == "LABEL_1" and confidence >= threshold)
         status = "Flagged" if is_hate else "Safe"
@@ -122,14 +122,14 @@ with tab1:
 
     # 7. USER FEEDBACK MECHANISM
     if st.session_state.moderation_log:
-        latest = st.session_state.moderation_log
+        latest = next(iter(st.session_state.moderation_log))
         st.markdown("#### 💬 User Feedback on Latest Prediction")
-        fb_col1, fb_col2, fb_col3 = st.columns()
+        fb_col1, fb_col2, fb_col3 = st.columns((1, 1, 2))
         if fb_col1.button("👍 Accurate Prediction"):
-            st.session_state.feedback_log.append({"ID": latest["ID"], "Feedback": "Accurate", "Text": latest["Content"]})
+            st.session_state.feedback_log.append({"ID": latest.get("ID"), "Feedback": "Accurate", "Text": latest.get("Content")})
             st.toast("Thank you! Feedback recorded for model evaluation.")
         if fb_col2.button("👎 Incorrect / False Flag"):
-            st.session_state.feedback_log.append({"ID": latest["ID"], "Feedback": "Incorrect", "Text": latest["Content"]})
+            st.session_state.feedback_log.append({"ID": latest.get("ID"), "Feedback": "Incorrect", "Text": latest.get("Content")})
             st.toast("Flagged for human re-training review!")
 
     # Batch Monitoring Option (For testing multiple comments at once)
@@ -141,14 +141,14 @@ with tab1:
         if st.button("Scan All Lines"):
             lines = [line.strip() for line in batch_text.split("\n") if line.strip()]
             for line in lines:
-                res = classifier(line)
-                is_h = (res["label"] == "LABEL_1" and round(res["score"] * 100, 2) >= threshold)
+                res = next(iter(classifier(line)))
+                is_h = (res.get("label") == "LABEL_1" and round(res.get("score") * 100, 2) >= threshold)
                 st.session_state.moderation_log.insert(0, {
                     "ID": len(st.session_state.moderation_log) + 1,
                     "Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                     "Content": line,
                     "Status": "Flagged" if is_h else "Safe",
-                    "Confidence (%)": round(res["score"] * 100, 2),
+                    "Confidence (%)": round(res.get("score") * 100, 2),
                     "Decision": "Pending Review" if is_h else "Auto-Approved"
                 })
             st.rerun()
@@ -159,28 +159,28 @@ with tab1:
 with tab2:
     st.subheader("⚖️ Moderation Queue: Review & Decision-Making")
     
-    flagged_items = [item for item in st.session_state.moderation_log if item["Status"] == "Flagged"]
+    flagged_items = [item for item in st.session_state.moderation_log if item.get("Status") == "Flagged"]
     
     if not flagged_items:
         st.info("No hate speech alerts to review right now. Scan messages in Tab 1 to test.")
     else:
         for item in flagged_items:
             with st.container(border=True):
-                c1, c2 = st.columns()
+                c1, c2 = st.columns((3, 2))
                 with c1:
-                    st.markdown(f"**Alert #{item['ID']}** • `{item['Timestamp']}` • Confidence: **`{item['Confidence (%)']}%`**")
-                    st.write(f"**Detected Text:** {item['Content']}")
-                    st.caption(f"Current Status: **{item['Decision']}**")
+                    st.markdown(f"**Alert #{item.get('ID')}** • `{item.get('Timestamp')}` • Confidence: **`{item.get('Confidence (%)')}%`**")
+                    st.write(f"**Detected Text:** {item.get('Content')}")
+                    st.caption(f"Current Status: **{item.get('Decision')}**")
                 with c2:
                     st.write("**Moderator Decision:**")
                     b1, b2, b3 = st.columns(3)
-                    if b1.button("✅ Approve", key=f"app_{item['ID']}"):
+                    if b1.button("✅ Approve", key=f"app_{item.get('ID')}"):
                         item["Decision"] = "Approved (False Alarm)"
                         st.rerun()
-                    if b2.button("🙈 Mask", key=f"mask_{item['ID']}"):
+                    if b2.button("🙈 Mask", key=f"mask_{item.get('ID')}"):
                         item["Decision"] = "Masked / Warning Issued"
                         st.rerun()
-                    if b3.button("🗑️ Block", key=f"del_{item['ID']}"):
+                    if b3.button("🗑️ Block", key=f"del_{item.get('ID')}"):
                         item["Decision"] = "Deleted & User Blocked"
                         st.rerun()
 
@@ -223,10 +223,3 @@ with tab3:
             "**1. National Cyber Crime Reporting Portal:**\n"
             "Report severe cyberbullying, hate speech, or online threats at [cybercrime.gov.in](https://cybercrime.gov.in) or dial **1930**.\n\n"
             "**2. Platform Reporting:**\n"
-            "Use the downloaded CSV log as timestamped evidence when reporting abusive accounts on social media platforms."
-        )
-
-
-
-
-
