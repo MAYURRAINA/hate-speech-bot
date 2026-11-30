@@ -1,4 +1,7 @@
+text
 streamlit
 transformers
 torch
+pandas
+
 
