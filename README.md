@@ -64,3 +64,10 @@ A GitHub Actions workflow runs Python bytecode compilation and unit tests on pus
 to `main` and pull requests. Tests cover Hindi text normalization, the PRISM CSV
 schema, supplemental-label conflict protection, train/validation/test leakage
 prevention, precision-threshold selection, and prediction logic.
+
+
+## Model cache / refresh
+
+The Streamlit resource cache uses a model-version key. When training data or model
+logic changes, increment `MODEL_VERSION` near the top of `app.py`. This forces
+a fresh training run rather than reusing an old in-memory model.
