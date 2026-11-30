@@ -218,11 +218,14 @@ def train_detector(progress_callback=None) -> dict[str, Any]:
         repo_id=DATASET_ID, filename="data/test.csv", repo_type="dataset"
     )
 
-    train = read_split(train_file).drop_duplicates(subset=["text"]).reset_index(drop=True)
+    train = read_split(train_file)
     validation = read_split(val_file)
     test = read_split(test_file)
+    train, dataset_overlap_rows_excluded = enforce_split_disjointness(
+        train, validation, test
+    )
 
-    # Load hand-labelled equality / counter-speech examples and merge them
+    # Load curated equality / counter-speech examples and merge them
     # into TRAIN only, protecting held-out splits and conflicting original labels.
     supplement_path = Path(__file__).with_name("supplemental_training.csv")
     supplemental = read_split(str(supplement_path)) if supplement_path.exists() else pd.DataFrame(
