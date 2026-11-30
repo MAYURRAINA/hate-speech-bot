@@ -150,8 +150,9 @@ def test_supplemental_csv_is_valid_and_contains_the_reported_false_positive():
     path = Path(__file__).resolve().parents[1] / "supplemental_training.csv"
     supplement = pd.read_csv(path)
     assert {"text", "label", "lang"}.issubset(supplement.columns)
-    assert len(supplement) >= 60
-    assert set(supplement["label"].unique()).issubset({0})
+    assert len(supplement) >= 120
+    assert set(supplement["label"].unique()).issubset({0, 1})
+    assert {0, 1}.issubset(set(supplement["label"].unique()))
     assert {"english", "hindi", "hinglish"}.issubset(set(supplement["lang"].unique()))
     examples = set(supplement["text"].astype(str).str.lower())
     assert any("treated equally regardless of their relegion" in x for x in examples)
