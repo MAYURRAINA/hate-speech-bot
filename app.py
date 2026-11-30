@@ -124,7 +124,7 @@ with tab1:
     if st.session_state.moderation_log:
         latest = st.session_state.moderation_log
         st.markdown("#### 💬 User Feedback on Latest Prediction")
-        fb_col1, fb_col2, fb_col3 = st.columns([2, 2, 4])
+        fb_col1, fb_col2, fb_col3 = st.columns()
         if fb_col1.button("👍 Accurate Prediction"):
             st.session_state.feedback_log.append({"ID": latest["ID"], "Feedback": "Accurate", "Text": latest["Content"]})
             st.toast("Thank you! Feedback recorded for model evaluation.")
@@ -166,7 +166,7 @@ with tab2:
     else:
         for item in flagged_items:
             with st.container(border=True):
-                c1, c2 = st.columns([3, 2])
+                c1, c2 = st.columns()
                 with c1:
                     st.markdown(f"**Alert #{item['ID']}** • `{item['Timestamp']}` • Confidence: **`{item['Confidence (%)']}%`**")
                     st.write(f"**Detected Text:** {item['Content']}")
@@ -225,6 +225,8 @@ with tab3:
             "**2. Platform Reporting:**\n"
             "Use the downloaded CSV log as timestamped evidence when reporting abusive accounts on social media platforms."
         )
+
+
 
 
 
