@@ -1,223 +1,119 @@
-import streamlit as st
+from __future__ import annotations
+import re
 import pandas as pd
-from datetime import datetime
-from transformers import pipeline
+import streamlit as st
+from model_utils import DATASET_ID, predict_text, train_detector
 
-st.set_page_config(
-    page_title="CBSE AI Capstone: Hate Speech Detection System",
-    page_icon="🛡️",
-    layout="wide"
-)
+st.set_page_config(page_title="Hindi + Hinglish Hate Speech Detector", page_icon="🛡️", layout="centered")
+st.markdown("""
+<style>
+.block-container{max-width:960px;padding-top:2rem;padding-bottom:3rem}
+.hero{padding:1.5rem;border:1px solid rgba(128,128,128,.25);border-radius:20px;
+background:linear-gradient(120deg,rgba(37,99,235,.13),rgba(99,102,241,.06))}
+.muted{opacity:.75;font-size:.9rem}
+</style>
+""", unsafe_allow_html=True)
 
-@st.cache_resource
-def load_model():
-    return pipeline(
-        "text-classification",
-        model="Hate-speech-CNERG/indic-abusive-allInOne-MuRIL"
-    )
+@st.cache_resource(show_spinner=False)
+def get_model():
+    return train_detector()
 
-with st.spinner("Initializing Multilingual MuRIL AI Engine..."):
-    classifier = load_model()
-
-if "moderation_log" not in st.session_state:
-    st.session_state.moderation_log = []
-if "feedback_log" not in st.session_state:
-    st.session_state.feedback_log = []
+st.markdown("""
+<div class="hero">
+<div class="muted"><b>CLASS XII · ARTIFICIAL INTELLIGENCE · NLP PROJECT</b></div>
+<h1>🛡️ Hate Speech Detector</h1>
+<h3>Hindi · Hinglish · English</h3>
+<p>Enter a sentence or social-media comment to check whether the trained model identifies identity-based hate speech.</p>
+</div>
+""", unsafe_allow_html=True)
 
 with st.sidebar:
-    st.header("⚙️ Settings & Preferences")
-    
-    st.subheader("Detection Sensitivity")
-    threshold = st.slider(
-        "Alert Confidence Threshold (%)",
-        min_value=50,
-        max_value=95,
-        value=65,
-        help="Messages scoring above this confidence level will trigger a Hate Speech Alert."
-    )
-    
-    preferred_lang = st.selectbox(
-        "Primary Monitoring Language",
-        ["All (English + Hindi + Hinglish)", "English", "Hindi (हिन्दी)", "Hinglish"]
-    )
-    
-    st.subheader("Moderation Actions")
-    auto_mask = st.checkbox("Auto-mask detected hate speech", value=True)
-    show_banners = st.checkbox("Enable instant pop-up alerts", value=True)
-    
+    st.header("About this AI")
+    st.write("**Dataset:** PRISM Hinglish Hate-Speech Dataset")
+    st.write("**Model:** Word + character TF-IDF and Logistic Regression")
+    st.write("**Labels:** 0 = Non-hate · 1 = Hate")
+    threshold = st.slider("Detection threshold", 30, 80, 50, 5) / 100
     st.divider()
-    st.caption("📘 Aligned with **CBSE Class 12 AI (Code 843)** Project Cookbook — Project 4: Hate Speech Detection Model")
+    st.caption("Supports dataset examples in English, Hindi (Devanagari), and Roman-script Hinglish.")
+    st.caption("Educational prototype only. Important decisions need human review.")
 
-st.title("🛡️ Multilingual Hate Speech Detection & Moderation System")
-st.markdown("Real-time AI content moderation for **English**, **Hindi (हिन्दी)**, and **Hinglish**.")
+examples = {
+    "Choose a sample…": "",
+    "Hindi — neutral": "हमें लोगों से उनकी जाति या धर्म के आधार पर भेदभाव नहीं करना चाहिए।",
+    "Hinglish — neutral": "Aise comments se kisi community ko judge nahi karna chahiye.",
+    "English — neutral": "People should be treated equally regardless of their religion.",
+    "Hinglish — personal insult": "Tum bilkul bewakoof ho, tameez se baat karo.",
+    "Hindi — identity-based hostility": "किसी धर्म के लोगों को देश से निकाल देना चाहिए।",
+}
+selected = st.selectbox("Try a sample sentence", list(examples))
+if "detector_input" not in st.session_state:
+    st.session_state.detector_input = ""
+if st.session_state.get("last_sample") != selected:
+    if examples[selected]:
+        st.session_state.detector_input = examples[selected]
+    st.session_state.last_sample = selected
 
-total_scanned = len(st.session_state.moderation_log)
-total_flagged = sum(1 for item in st.session_state.moderation_log if item.get("Status") == "Flagged")
-pending_review = sum(1 for item in st.session_state.moderation_log if item.get("Decision") == "Pending Review")
+text = st.text_area("Enter text in Hindi, Hinglish, or English", key="detector_input", height=130,
+                    placeholder="अपना वाक्य यहाँ लिखें… / Type your comment here…")
+language = st.selectbox("Language / script", ["Auto detect", "Hindi (Devanagari)", "Hinglish (Roman Hindi)", "English"])
+if language == "Auto detect":
+    detected = "Hindi (Devanagari)" if re.search(r"[\\u0900-\\u097F]", text) else "Roman script (English / Hinglish)"
+else:
+    detected = language
 
-col1, col2, col3 = st.columns(3)
-col1.metric("🔍 Total Messages Scanned", total_scanned)
-col2.metric("🚨 Hate Speech Alerts", total_flagged)
-col3.metric("⚖️ Pending Decisions", pending_review)
+with st.expander("How does the model decide?"):
+    st.write("Word-level TF-IDF learns terms and short phrases. Character-level TF-IDF helps learn spelling patterns and transliteration variants. Logistic Regression predicts the hate / non-hate label.")
+    st.write("The dataset is binary. Non-hate does not mean polite: general insults or profanity may not be labelled as hate. Quotation, counterspeech, sarcasm and context can still cause errors.")
+
+if st.button("🔍 Analyse text", type="primary", use_container_width=True):
+    if not text.strip():
+        st.warning("Please enter a sentence first.")
+    else:
+        try:
+            with st.spinner("First run: downloading the dataset and training the model. This can take a few minutes…"):
+                bundle = get_model()
+            pred, score = predict_text(bundle, text)
+            st.session_state.last_result = {"prediction": pred, "score": score, "script": detected, "text": text}
+        except Exception as exc:
+            st.error("The model could not start. See the app logs for details.")
+            st.exception(exc)
+
+if st.session_state.get("last_result"):
+    result = st.session_state.last_result
+    st.divider()
+    st.subheader("AI prediction")
+    st.caption(f"Detected script: {result['script']}")
+    if result["prediction"] == 1 and result["score"] >= threshold:
+        st.error(f"🚩 HATE SPEECH — model hate score: {result['score']:.1%}")
+    else:
+        st.success(f"✅ NOT CLASSIFIED AS HATE — model hate score: {result['score']:.1%}")
+    st.progress(min(max(result["score"], 0.0), 1.0), text="Model hate score")
+    st.info("A model score is not certainty. Local slang, coded language, sarcasm, quotations, and missing context can cause mistakes.")
+
+if st.session_state.get("last_result"):
+    with st.expander("Model evaluation — held-out test set"):
+        try:
+            bundle = get_model()
+            m = bundle["metrics"]
+            a, b, c = st.columns(3)
+            a.metric("Test accuracy", f"{m['accuracy']:.1%}")
+            b.metric("Macro F1", f"{m['macro_f1']:.1%}")
+            c.metric("Test examples", f"{bundle['test_rows']:,}")
+            st.caption(f"Training examples: {bundle['train_rows']:,}. Metrics are measured on the separate held-out test split.")
+            names = {"hindi":"Hindi", "hinglish":"Hinglish", "english":"English"}
+            counts = pd.DataFrame([{"Language": names.get(k,k.title()), "Training examples":v} for k,v in bundle["language_counts"].items()])
+            st.dataframe(counts, hide_index=True, use_container_width=True)
+            with st.expander("Performance by language"):
+                details = [{"Language":names.get(k,k.title()),"Test rows":v["rows"],"Accuracy":f"{v['accuracy']:.1%}","Macro F1":f"{v['macro_f1']:.1%}"} for k,v in bundle["per_language"].items()]
+                if details:
+                    st.dataframe(pd.DataFrame(details), hide_index=True, use_container_width=True)
+        except Exception as exc:
+            st.warning(f"Evaluation could not be loaded: {type(exc).__name__}: {exc}")
 
 st.divider()
-
-tab1, tab2, tab3, tab4 = st.tabs([
-    "📡 1. Real-Time Monitoring & Alerts",
-    "⚖️ 2. Review & Decision-Making",
-    "📊 3. Advocacy & Reporting",
-    "📚 4. Educational Resources"
-])
-
-with tab1:
-    st.subheader("Live Comment & Message Stream")
-    st.write(f"**Active Filter:** `{preferred_lang}` | **Alert Threshold:** `{threshold}%`")
-
-    with st.form("monitor_form", clear_on_submit=True):
-        user_input = st.text_area(
-            "Enter live message / social media comment to scan:",
-            placeholder="Type in English, Hindi (हिन्दी), or Hinglish..."
-        )
-        submitted = st.form_submit_button("Scan Message in Real-Time 🚀")
-
-    if submitted and user_input.strip():
-        raw_res = next(iter(classifier(user_input)))
-        label = raw_res.get("label")
-        confidence = round(raw_res.get("score") * 100, 2)
-        
-        is_hate = (label == "LABEL_1" and confidence >= threshold)
-        status = "Flagged" if is_hate else "Safe"
-        decision = "Pending Review" if is_hate else "Auto-Approved"
-        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-        entry = {
-            "ID": len(st.session_state.moderation_log) + 1,
-            "Timestamp": timestamp,
-            "Content": user_input,
-            "Status": status,
-            "Confidence (%)": confidence,
-            "Decision": decision
-        }
-        st.session_state.moderation_log.insert(0, entry)
-
-        if is_hate:
-            if show_banners:
-                st.toast(f"🚨 ALERT: Hate Speech Detected ({confidence}% confidence)!", icon="🚨")
-            st.error(f"🚨 **ALERT: Hate Speech / Abusive Language Detected!** (Confidence: `{confidence}%`)")
-            if auto_mask:
-                st.warning("🔒 **Auto-Masked Preview:** `[CONTENT HIDDEN BY AI MODERATOR — SENT FOR REVIEW]`")
-        else:
-            st.success(f"✅ **Safe / Respectful Speech** (Confidence: `{confidence}%`)")
-
-    if st.session_state.moderation_log:
-        latest = next(iter(st.session_state.moderation_log))
-        st.markdown("#### 💬 User Feedback on Latest Prediction")
-        fb_col1, fb_col2, fb_col3 = st.columns((1, 1, 2))
-        if fb_col1.button("👍 Accurate Prediction"):
-            st.session_state.feedback_log.append({"ID": latest.get("ID"), "Feedback": "Accurate", "Text": latest.get("Content")})
-            st.toast("Thank you! Feedback recorded for model evaluation.")
-        if fb_col2.button("👎 Incorrect / False Flag"):
-            st.session_state.feedback_log.append({"ID": latest.get("ID"), "Feedback": "Incorrect", "Text": latest.get("Content")})
-            st.toast("Flagged for human re-training review!")
-
-    with st.expander("📂 Batch Real-Time Scan (Test Multiple Comments at Once)"):
-        batch_text = st.text_area(
-            "Paste multiple comments (one per line):",
-            value="Welcome to our school community!\nTum log bilkul bekaar ho, yahan se niklo\nहम सभी को एक दूसरे का सम्मान करना चाहिए"
-        )
-        if st.button("Scan All Lines"):
-            lines = [line.strip() for line in batch_text.split("\n") if line.strip()]
-            for line in lines:
-                res = next(iter(classifier(line)))
-                is_h = (res.get("label") == "LABEL_1" and round(res.get("score") * 100, 2) >= threshold)
-                st.session_state.moderation_log.insert(0, {
-                    "ID": len(st.session_state.moderation_log) + 1,
-                    "Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    "Content": line,
-                    "Status": "Flagged" if is_h else "Safe",
-                    "Confidence (%)": round(res.get("score") * 100, 2),
-                    "Decision": "Pending Review" if is_h else "Auto-Approved"
-                })
-            st.rerun()
-
-with tab2:
-    st.subheader("⚖️ Moderation Queue: Review & Decision-Making")
-    
-    flagged_items = [item for item in st.session_state.moderation_log if item.get("Status") == "Flagged"]
-    
-    if not flagged_items:
-        st.info("No hate speech alerts to review right now. Scan messages in Tab 1 to test.")
-    else:
-        for item in flagged_items:
-            with st.container(border=True):
-                c1, c2 = st.columns((3, 2))
-                with c1:
-                    st.markdown(f"**Alert #{item.get('ID')}** • `{item.get('Timestamp')}` • Confidence: **`{item.get('Confidence (%)')}%`**")
-                    st.write(f"**Detected Text:** {item.get('Content')}")
-                    st.caption(f"Current Status: **{item.get('Decision')}**")
-                with c2:
-                    st.write("**Moderator Decision:**")
-                    b1, b2, b3 = st.columns(3)
-                    if b1.button("✅ Approve", key=f"app_{item.get('ID')}"):
-                        item["Decision"] = "Approved (False Alarm)"
-                        st.rerun()
-                    if b2.button("🙈 Mask", key=f"mask_{item.get('ID')}"):
-                        item["Decision"] = "Masked / Warning Issued"
-                        st.rerun()
-                    if b3.button("🗑️ Block", key=f"del_{item.get('ID')}"):
-                        item["Decision"] = "Deleted & User Blocked"
-                        st.rerun()
-
-    st.subheader("📋 Full Activity Log")
-    if st.session_state.moderation_log:
-        df = pd.DataFrame(st.session_state.moderation_log)
-        st.dataframe(df, use_container_width=True)
-
-with tab3:
-    st.subheader("📢 Advocacy & Official Incident Reporting")
-    st.write("Generate downloadable moderation evidence reports or report severe online harassment to official authorities.")
-
-    col_rep1, col_rep2 = st.columns(2)
-    
-    with col_rep1:
-        st.markdown("### 📥 Export Incident Report")
-        if st.session_state.moderation_log:
-            report_df = pd.DataFrame(st.session_state.moderation_log)
-            csv_data = report_df.to_csv(index=False).encode("utf-8")
-            st.download_button(
-                label="Download Full Audit Report (CSV)",
-                data=csv_data,
-                file_name=f"hate_speech_report_{datetime.now().strftime('%Y%m%d')}.csv",
-                mime="text/csv"
-            )
-        else:
-            st.info("Scan messages first to generate a downloadable incident report.")
-
-        st.markdown("### ✍️ Pledge Against Online Hate")
-        if st.button("🤝 Take the Digital Respect Pledge"):
-            st.balloons()
-            st.success("Thank you for standing up for an inclusive, hate-free digital space!")
-
-    with col_rep2:
-        st.markdown("### 🚨 Official Reporting Channels (India)")
-        st.info("""
-**1. National Cyber Crime Reporting Portal:**
-Report severe cyberbullying, hate speech, or online threats at https://cybercrime.gov.in or dial **1930**.
-
-**2. Platform Reporting:**
-Use the downloaded CSV log as timestamped evidence when reporting abusive accounts on social media platforms.
-""")
-
-with tab4:
-    st.subheader("📚 Educational Resources & AI Model Documentation")
-    
-    st.markdown("""
-### 1. What is Hate Speech?
-Hate speech refers to any communication (spoken, written, or digital) that attacks, discriminates against, or incites violence toward a person or group based on attributes such as **religion, ethnicity, nationality, race, gender, or disability**.
-
-### 2. UN Sustainable Development Goals (SDGs) Alignment
-As outlined in the **CBSE Class 12 AI Cookbook**, this project supports:
-* **SDG 10 (Reduced Inequalities):** Protecting marginalized communities from targeted online abuse.
-* **SDG 16 (Peace, Justice, and Strong Institutions):** Promoting safe, inclusive, and accountable digital spaces.
-
-### 3. How Our AI Model Works (Technical Overview)
+st.markdown(
+    f"**Dataset:** [PRISM Hinglish Hate-Speech Dataset](https://huggingface.co/datasets/{DATASET_ID}) "
+    "· The dataset page displays an MIT licence.\n\n"
+    "**Important:** This model predicts two classes (hate / non-hate), not a separate abusive-language class. "
+    "It is a classroom prototype and should not be used for punitive decisions."
+)
