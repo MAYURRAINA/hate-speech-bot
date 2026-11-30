@@ -31,7 +31,7 @@ SUPPLEMENT_WEIGHT = 4
 
 def normalize_text(value: Any) -> str:
     """Normalize Unicode and whitespace while retaining Hindi script."""
-    if value is None:
+    if value is None or pd.isna(value):
         return ""
     text = unicodedata.normalize("NFKC", str(value)).lower()
     text = text.replace("’", "'").replace("‘", "'")
