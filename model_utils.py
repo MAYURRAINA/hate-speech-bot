@@ -127,6 +127,49 @@ def choose_precision_threshold(
     return chosen[0], chosen[1], chosen[2], target_met
 
 
+def prepare_training_data(
+    train: pd.DataFrame,
+    validation: pd.DataFrame,
+    test: pd.DataFrame,
+    supplemental: pd.DataFrame,
+    weight: int = SUPPLEMENT_WEIGHT,
+) -> tuple[pd.DataFrame, np.ndarray, int, int]:
+    """Merge reviewed supplemental rows without leaking or overwriting labels.
+
+    - Any supplemental text found in validation or test is excluded.
+    - If supplemental text already exists in train with a conflicting label,
+      it is excluded rather than changing the dataset's original label.
+    - Matching-label overlaps and new supplemental rows receive extra weight.
+    """
+    base = train.drop_duplicates(subset=["text"], keep="first").copy().reset_index(drop=True)
+    heldout = set(validation["text"]).union(set(test["text"]))
+    supplemental = supplemental[~supplemental["text"].isin(heldout)].copy()
+
+    existing_labels = dict(zip(base["text"], base["label"]))
+    conflict_mask = supplemental.apply(
+        lambda row: (
+            row["text"] in existing_labels
+            and int(existing_labels[row["text"]]) != int(row["label"])
+        ),
+        axis=1,
+    )
+    conflicts = int(conflict_mask.sum())
+    supplemental = supplemental[~conflict_mask].drop_duplicates(
+        subset=["text"], keep="last"
+    )
+
+    supplemental_texts = set(supplemental["text"])
+    new_rows = supplemental[~supplemental["text"].isin(set(base["text"]))]
+    merged = pd.concat([base, new_rows], ignore_index=True)
+    merged = merged.drop_duplicates(subset=["text"], keep="first").reset_index(drop=True)
+
+    weights = np.where(
+        merged["text"].isin(supplemental_texts).to_numpy(),
+        float(weight),
+        1.0,
+    )
+    return merged, weights, len(supplemental), conflicts
+
 def train_detector(progress_callback=None) -> dict[str, Any]:
     """Train on train split, tune threshold on validation, evaluate on test."""
     if progress_callback:
@@ -146,25 +189,14 @@ def train_detector(progress_callback=None) -> dict[str, Any]:
     validation = read_split(val_file)
     test = read_split(test_file)
 
-    # Add hand-labelled equality / counter-speech examples to TRAIN only.
-    # Remove any exact overlaps with validation/test to avoid data leakage.
+    # Load hand-labelled equality / counter-speech examples and merge them
+    # into TRAIN only, protecting held-out splits and conflicting original labels.
     supplement_path = Path(__file__).with_name("supplemental_training.csv")
     supplemental = read_split(str(supplement_path)) if supplement_path.exists() else pd.DataFrame(
         columns=["text", "label", "lang"]
     )
-    heldout_texts = set(validation["text"]).union(set(test["text"]))
-    supplemental = supplemental[~supplemental["text"].isin(heldout_texts)].copy()
-    supplemental_rows = len(supplemental)
-
-    # Give these reviewed non-hate examples extra sample weight rather than
-    # duplicating rows and then accidentally dropping duplicates.
-    train = pd.concat([train, supplemental], ignore_index=True)
-    train = train.drop_duplicates(subset=["text"], keep="last").reset_index(drop=True)
-    supplemental_texts = set(supplemental["text"])
-    sample_weights = np.where(
-        train["text"].isin(supplemental_texts).to_numpy(),
-        float(SUPPLEMENT_WEIGHT),
-        1.0,
+    train, sample_weights, supplemental_rows, supplemental_conflicts = prepare_training_data(
+        train, validation, test, supplemental
     )
 
     if (
@@ -255,6 +287,7 @@ def train_detector(progress_callback=None) -> dict[str, Any]:
         "metrics": metrics,
         "train_rows": int(len(train)),
         "supplemental_rows": int(supplemental_rows),
+        "supplemental_conflicts_excluded": int(supplemental_conflicts),
         "validation_rows": int(len(validation)),
         "test_rows": int(len(test)),
         "language_counts": language_counts,
