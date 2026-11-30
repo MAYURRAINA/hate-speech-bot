@@ -45,3 +45,14 @@ Official guide: https://docs.streamlit.io/deploy/streamlit-community-cloud/deplo
 - Dataset labels can be ambiguous or imperfect; performance varies by language, dialect, context and platform.
 - Sarcasm, quotations, counterspeech, reclaimed language, coded language and local slang can cause mistakes.
 - A score is not certainty. The model is a classroom prototype and must not be used for automatic punishment or account bans.
+
+
+## Targeted equality / counter-speech supplement
+
+The repository includes `supplemental_training.csv`: manually labelled English,
+Hindi, and Hinglish examples expressing equality, mutual respect, and opposition
+to discrimination. These examples are weighted into the **training split only**;
+validation and test data remain untouched. This is a targeted correction for
+false positives involving supportive mentions of identity terms, not a guarantee
+that all false positives are solved. Reboot the Streamlit app after this commit
+so its cached model is retrained.
