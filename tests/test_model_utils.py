@@ -175,7 +175,9 @@ def test_conflicting_duplicates_inside_supplement_are_excluded():
 
 
 def test_streamlit_app_starts_without_downloading_dataset():
+    from pathlib import Path
     from streamlit.testing.v1 import AppTest
 
-    app = AppTest.from_file("app.py", default_timeout=20).run()
+    app_path = Path(__file__).resolve().parents[1] / "app.py"
+    app = AppTest.from_file(str(app_path), default_timeout=20).run()
     assert len(app.exception) == 0, [item.message for item in app.exception]
