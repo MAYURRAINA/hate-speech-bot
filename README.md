@@ -71,3 +71,11 @@ prevention, precision-threshold selection, and prediction logic.
 The Streamlit resource cache uses a model-version key. When training data or model
 logic changes, increment `MODEL_VERSION` near the top of `app.py`. This forces
 a fresh training run rather than reusing an old in-memory model.
+
+
+## Current precision/recall setting
+
+The deployed initial threshold target is 80% precision on the validation split. A stricter
+threshold reduced false alerts but missed too much hate speech in the earlier full-dataset
+check. Review the updated held-out test metrics after retraining before treating it as
+useful beyond a school demonstration.
