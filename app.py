@@ -34,7 +34,7 @@ with st.sidebar:
     st.write("**Labels:** 0 = Non-hate · 1 = Hate")
     threshold = st.slider("Detection threshold", 30, 80, 50, 5) / 100
     st.divider()
-    st.caption("Supports dataset examples in English, Hindi (Devanagari), and Roman-script Hinglish.")
+    st.caption("Supports English, Hindi (Devanagari), and Roman-script Hinglish.")
     st.caption("Educational prototype only. Important decisions need human review.")
 
 examples = {
@@ -57,7 +57,7 @@ text = st.text_area("Enter text in Hindi, Hinglish, or English", key="detector_i
                     placeholder="अपना वाक्य यहाँ लिखें… / Type your comment here…")
 language = st.selectbox("Language / script", ["Auto detect", "Hindi (Devanagari)", "Hinglish (Roman Hindi)", "English"])
 if language == "Auto detect":
-    detected = "Hindi (Devanagari)" if re.search(r"[\\u0900-\\u097F]", text) else "Roman script (English / Hinglish)"
+    detected = "Hindi (Devanagari)" if re.search(r"[\u0900-\u097F]", text) else "Roman script (English / Hinglish)"
 else:
     detected = language
 
@@ -72,8 +72,8 @@ if st.button("🔍 Analyse text", type="primary", use_container_width=True):
         try:
             with st.spinner("First run: downloading the dataset and training the model. This can take a few minutes…"):
                 bundle = get_model()
-            pred, score = predict_text(bundle, text)
-            st.session_state.last_result = {"prediction": pred, "score": score, "script": detected, "text": text}
+            _, score = predict_text(bundle, text)
+            st.session_state.last_result = {"score": score, "script": detected, "text": text}
         except Exception as exc:
             st.error("The model could not start. See the app logs for details.")
             st.exception(exc)
@@ -83,7 +83,7 @@ if st.session_state.get("last_result"):
     st.divider()
     st.subheader("AI prediction")
     st.caption(f"Detected script: {result['script']}")
-    if result["prediction"] == 1 and result["score"] >= threshold:
+    if result["score"] >= threshold:
         st.error(f"🚩 HATE SPEECH — model hate score: {result['score']:.1%}")
     else:
         st.success(f"✅ NOT CLASSIFIED AS HATE — model hate score: {result['score']:.1%}")
@@ -113,7 +113,7 @@ if st.session_state.get("last_result"):
 st.divider()
 st.markdown(
     f"**Dataset:** [PRISM Hinglish Hate-Speech Dataset](https://huggingface.co/datasets/{DATASET_ID}) "
-    "· The dataset page displays an MIT licence.\n\n"
+    "· The dataset page displays an MIT licence.\\n\\n"
     "**Important:** This model predicts two classes (hate / non-hate), not a separate abusive-language class. "
     "It is a classroom prototype and should not be used for punitive decisions."
 )
