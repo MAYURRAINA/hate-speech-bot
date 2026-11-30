@@ -62,6 +62,7 @@ examples = {
     "Hindi — neutral": "हमें लोगों से उनकी जाति या धर्म के आधार पर भेदभाव नहीं करना चाहिए।",
     "Hinglish — neutral": "Aise comments se kisi community ko judge nahi karna chahiye.",
     "English — neutral": "People should be treated equally regardless of their religion.",
+    "English — your corrected example": "People should be treated equally regardless of their relegion, we should treat everyone equally.",
     "Hinglish — personal insult": "Tum bilkul bewakoof ho, tameez se baat karo.",
     "Hindi — identity-based hostility": "किसी धर्म के लोगों को देश से निकाल देना चाहिए।",
 }
