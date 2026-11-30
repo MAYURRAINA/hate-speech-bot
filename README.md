@@ -17,7 +17,7 @@ The dataset card describes 29,506 cleaned examples across English, Hindi and Hin
 - Precision-first decision threshold selected on the validation split
 - Test metrics computed on the separate held-out test split
 
-The model now trains on train only, tunes the decision threshold on validation to target at least 90% precision, and evaluates once on test. If the validation data cannot reach the target, a precision-weighted F0.5 fallback is used. The dashboard reports validation and test metrics.
+The model trains on the public train split plus curated supplemental examples, tunes the decision threshold on validation to target at least 80% precision, and evaluates once on the separate test split. If the validation data cannot reach the target, a precision-weighted F0.5 fallback is used. The dashboard reports validation and test metrics.
 
 ## Run locally
 
@@ -51,7 +51,7 @@ Official guide: https://docs.streamlit.io/deploy/streamlit-community-cloud/deplo
 
 The repository includes `supplemental_training.csv`: curated, labelled English,
 Hindi, and Hinglish examples expressing equality, mutual respect, and opposition
-to discrimination. These examples are weighted into the **training split only**;
+to discrimination, as well as identity-based exclusion examples labelled as hate and quoted/reporting counter-speech labelled as non-hate. These examples are weighted into the **training split only**;
 validation and test data remain untouched. This is a targeted correction for
 false positives involving supportive mentions of identity terms, not a guarantee
 that all false positives are solved. Reboot the Streamlit app after this commit
