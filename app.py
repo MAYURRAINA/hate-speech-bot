@@ -4,6 +4,8 @@ import re
 import pandas as pd
 import streamlit as st
 
+MODEL_VERSION = "counter-speech-v2-2026-11-30"
+
 from model_utils import DATASET_ID, predict_text, train_detector
 
 st.set_page_config(
@@ -27,7 +29,8 @@ st.markdown(
 
 
 @st.cache_resource(show_spinner=False)
-def get_model():
+def get_model(model_version: str = MODEL_VERSION):
+    # The version argument invalidates Streamlit cache after model/data changes.
     return train_detector()
 
 
@@ -119,7 +122,7 @@ if st.button("🔍 Analyse text", type="primary", use_container_width=True):
                 "First run: downloading the dataset and training the model. "
                 "This can take a few minutes…"
             ):
-                bundle = get_model()
+                bundle = get_model(MODEL_VERSION)
             prediction, score = predict_text(bundle, text)
             st.session_state.last_result = {
                 "prediction": prediction,
@@ -167,7 +170,7 @@ if st.session_state.get("last_result"):
 if st.session_state.get("last_bundle_ready"):
     with st.expander("Validation and held-out test performance"):
         try:
-            bundle = get_model()
+            bundle = get_model(MODEL_VERSION)
             m = bundle["metrics"]
             st.markdown("**Threshold selection (validation split)**")
             st.write(
