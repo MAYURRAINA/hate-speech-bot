@@ -26,7 +26,7 @@ test_scores = bundle["model"].predict_proba(
 y_val = validation["label"].to_numpy()
 y_test = test["label"].to_numpy()
 
-options = {"deployed_80pct_precision": bundle["threshold"]}
+options = {"selected_v5_macro_f1": bundle["threshold"]}
 for target in (0.75, 0.70):
     threshold, p, r, met = choose_precision_threshold(
         y_val, val_scores, target_precision=target
@@ -78,6 +78,17 @@ print("Training examples:", bundle["train_rows"])
 print("Supplemental examples used:", bundle["supplemental_rows"])
 print("Supplemental conflicts excluded:", bundle["supplemental_conflicts_excluded"])
 print("Train overlap rows excluded:", bundle["dataset_train_overlap_rows_excluded"])
+print("Selected model:", bundle["model_config"])
+print("Selected validation metrics:", {
+    "precision": bundle["validation_precision"],
+    "recall": bundle["validation_recall"],
+    "macro_f1": bundle["validation_macro_f1"],
+    "precision_guardrail_met": bundle["validation_target_met"],
+})
+print("Validation threshold:", bundle["threshold"])
+print("Candidate validation comparison:", bundle["candidate_results"])
+print("Confusion matrix [actual rows, predicted columns]:", bundle["confusion_matrix"])
+print("Per-language held-out test metrics:", bundle["per_language"])
 
 if failures:
     raise SystemExit(f"Known-case regression failures: {failures}")
