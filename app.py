@@ -4,7 +4,7 @@ import re
 import pandas as pd
 import streamlit as st
 
-MODEL_VERSION = "counter-speech-v4-2026-11-30"
+MODEL_VERSION = "validation-macro-f1-v5-2026-12-01"
 
 from model_utils import DATASET_ID, predict_text, train_detector
 
@@ -49,11 +49,12 @@ st.markdown(
 with st.sidebar:
     st.header("About this AI")
     st.write("**Dataset:** PRISM Hinglish Hate-Speech Dataset")
-    st.write("**Model:** Word + character TF-IDF and Logistic Regression")
+    st.write("**Model:** Validation-selected word + character TF-IDF and Logistic Regression")
+    st.write("**Languages:** English, Hindi and Hinglish")
     st.write("**Labels:** 0 = Non-hate · 1 = Hate")
     st.caption(
-        "This version tunes its decision threshold on a separate validation split "
-        "to reduce false-positive hate alerts."
+        "The app compares several model settings on validation data, then chooses "
+        "a decision threshold using macro-F1 with a minimum precision guardrail."
     )
     st.divider()
     st.caption(
@@ -99,17 +100,19 @@ else:
 
 with st.expander("How does the model decide?"):
     st.write(
-        "Word-level TF-IDF learns terms and short phrases. Character-level TF-IDF "
-        "helps learn spelling patterns and transliteration variants. Logistic "
-        "Regression predicts a hate / non-hate score."
+        "Word-level TF-IDF learns words and phrases. Character-level TF-IDF learns "
+        "spelling patterns, common variations and some transliteration patterns. "
+        "The training process compares several feature/model settings using the "
+        "validation split, then selects a decision threshold."
     )
     st.write(
-        "The decision threshold is selected on validation data to favour precision. "
-        "That means fewer false alerts may come at the cost of missing some hate speech."
+        "The threshold is selected for validation macro-F1 while applying a "
+        "minimum validation precision guardrail. It balances both classes more "
+        "than the previous strict precision-first setting, but errors remain possible."
     )
     st.write(
         "The dataset is binary. Non-hate does not necessarily mean polite: general "
-        "insults or profanity may be labelled non-hate. Quotation, counterspeech, "
+        "insults or profanity are not a separate class. Quotation, counterspeech, "
         "sarcasm and context can still cause mistakes."
     )
 
@@ -119,8 +122,8 @@ if st.button("🔍 Analyse text", type="primary", use_container_width=True):
     else:
         try:
             with st.spinner(
-                "First run: downloading the dataset and training the model. "
-                "This can take a few minutes…"
+                "First run: downloading data, comparing model settings and training. "
+                "This can take several minutes…"
             ):
                 bundle = get_model(MODEL_VERSION)
             prediction, score = predict_text(bundle, text)
@@ -144,8 +147,7 @@ if st.session_state.get("last_result"):
     st.metric("Model hate score", f"{result['score']:.1%}")
     st.progress(min(max(result["score"], 0.0), 1.0))
     st.caption(
-        f"Precision-first threshold selected using validation data: "
-        f"{result['threshold']:.1%}"
+        f"Validation-selected decision threshold: {result['threshold']:.1%}"
     )
 
     if result["score"] >= result["threshold"]:
@@ -162,43 +164,68 @@ if st.session_state.get("last_result"):
         st.success("✅ Not flagged as hate by this model.")
 
     st.info(
-        "No classifier is perfect. The threshold is tuned to reduce false positives, "
-        "which can also increase missed hate speech. Review context, quotations, "
-        "sarcasm, local slang and dialect before taking action."
+        "No classifier is perfect. Review the full context, quotation, sarcasm, "
+        "local slang and dialect before taking any moderation action."
     )
 
 if st.session_state.get("last_bundle_ready"):
-    with st.expander("Validation and held-out test performance"):
+    with st.expander("Validation and held-out test performance", expanded=True):
         try:
             bundle = get_model(MODEL_VERSION)
             m = bundle["metrics"]
-            st.markdown("**Threshold selection (validation split)**")
-            st.write(
-                f"Validation precision: {bundle['validation_precision']:.1%} · "
-                f"Validation recall: {bundle['validation_recall']:.1%}"
-            )
+            st.markdown(f"**Selected model:** {bundle['model_config']}")
+            st.markdown("**Validation split (used for model and threshold selection)**")
+            v1, v2, v3 = st.columns(3)
+            v1.metric("Precision", f"{bundle['validation_precision']:.1%}")
+            v2.metric("Recall", f"{bundle['validation_recall']:.1%}")
+            v3.metric("Macro F1", f"{bundle['validation_macro_f1']:.1%}")
             if bundle["validation_target_met"]:
                 st.caption(
-                    "The selected threshold met the target validation precision "
-                    f"of {bundle['target_precision']:.0%}."
+                    f"Minimum validation precision guardrail "
+                    f"({bundle['min_validation_precision']:.0%}) was met."
                 )
             else:
                 st.warning(
-                    "The validation split could not reach the target precision. "
-                    "The fallback threshold favours precision, but performance "
-                    "should be checked carefully."
+                    "No threshold met the validation precision guardrail. "
+                    "The model uses the best available validation macro-F1 instead."
                 )
 
-            st.markdown("**Separate held-out test split (not used to choose threshold)**")
-            a, b, c = st.columns(3)
-            a.metric("Test accuracy", f"{m['accuracy']:.1%}")
-            b.metric("Macro F1", f"{m['macro_f1']:.1%}")
-            c.metric("Hate precision", f"{m['hate_precision']:.1%}")
+            st.markdown("**Separate held-out test split (not used for selection)**")
+            a, b, c, d = st.columns(4)
+            a.metric("Accuracy", f"{m['accuracy']:.1%}")
+            b.metric("Balanced accuracy", f"{m['balanced_accuracy']:.1%}")
+            c.metric("Macro F1", f"{m['macro_f1']:.1%}")
+            d.metric("Hate recall", f"{m['hate_recall']:.1%}")
+            e, f, g = st.columns(3)
+            e.metric("Hate precision", f"{m['hate_precision']:.1%}")
+            f.metric("Hate F1", f"{m['hate_f1']:.1%}")
+            g.metric("Non-hate recall", f"{m['non_hate_recall']:.1%}")
+
             st.caption(
                 f"Training examples: {bundle['train_rows']:,} · "
                 f"Validation examples: {bundle['validation_rows']:,} · "
                 f"Test examples: {bundle['test_rows']:,}"
             )
+            st.markdown("**Confusion matrix**")
+            st.caption("Rows = actual class; columns = predicted class.")
+            st.dataframe(
+                pd.DataFrame(
+                    m["confusion_matrix"],
+                    index=["Actual non-hate", "Actual hate"],
+                    columns=["Predicted non-hate", "Predicted hate"],
+                ),
+                use_container_width=True,
+            )
+
+            with st.expander("Compare candidate models"):
+                candidates = pd.DataFrame(bundle["candidate_results"])
+                for col in (
+                    "threshold", "validation_precision", "validation_recall",
+                    "validation_macro_f1",
+                ):
+                    if col in candidates:
+                        candidates[col] = candidates[col].map(lambda x: f"{x:.3f}")
+                st.dataframe(candidates, hide_index=True, use_container_width=True)
 
             names = {"hindi": "Hindi", "hinglish": "Hinglish", "english": "English"}
             counts = pd.DataFrame(
@@ -218,6 +245,7 @@ if st.session_state.get("last_bundle_ready"):
                         "Accuracy": f"{v['accuracy']:.1%}",
                         "Macro F1": f"{v['macro_f1']:.1%}",
                         "Hate precision": f"{v['hate_precision']:.1%}",
+                        "Hate recall": f"{v['hate_recall']:.1%}",
                     }
                     for k, v in bundle["per_language"].items()
                 ]
@@ -233,7 +261,7 @@ if st.session_state.get("last_bundle_ready"):
 st.divider()
 st.markdown(
     f"**Dataset:** [PRISM Hinglish Hate-Speech Dataset]"
-    f"(https://huggingface.co/datasets/{DATASET_ID}) · MIT licence shown on its dataset page.\\n\\n"
+    f"(https://huggingface.co/datasets/{DATASET_ID}) · MIT licence shown on its dataset page.\n\n"
     "**Important:** This is a binary hate / non-hate model, not a general profanity "
     "detector. Its predictions must be reviewed by a person."
 )
