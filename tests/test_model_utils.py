@@ -8,6 +8,7 @@ from model_utils import (
     prepare_training_data,
     enforce_split_disjointness,
     choose_precision_threshold,
+    choose_balanced_threshold,
     predict_text,
 )
 
@@ -182,3 +183,32 @@ def test_streamlit_app_starts_without_downloading_dataset():
     app_path = Path(__file__).resolve().parents[1] / "app.py"
     app = AppTest.from_file(str(app_path), default_timeout=20).run()
     assert len(app.exception) == 0, [item.message for item in app.exception]
+
+
+
+def test_balanced_threshold_respects_precision_guardrail_and_returns_macro_f1():
+    y_true = np.array([0, 0, 0, 0, 1, 1, 1, 1])
+    scores = np.array([0.03, 0.12, 0.28, 0.48, 0.52, 0.66, 0.81, 0.94])
+    threshold, precision, recall, macro_f1, met = choose_balanced_threshold(
+        y_true, scores, min_precision=0.65
+    )
+    assert 0 <= threshold <= 1
+    assert 0 <= precision <= 1
+    assert 0 <= recall <= 1
+    assert 0 <= macro_f1 <= 1
+    assert isinstance(met, bool)
+    if met:
+        assert precision >= 0.65
+
+
+def test_balanced_threshold_falls_back_when_guardrail_is_unattainable():
+    y_true = np.array([0, 1, 0, 1])
+    scores = np.array([0.5, 0.5, 0.5, 0.5])
+    threshold, precision, recall, macro_f1, met = choose_balanced_threshold(
+        y_true, scores, min_precision=0.99
+    )
+    assert 0 <= threshold <= 1
+    assert 0 <= precision <= 1
+    assert 0 <= recall <= 1
+    assert 0 <= macro_f1 <= 1
+    assert met is False
